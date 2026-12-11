@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alloy Chart — Melt Charge Calculator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6 9h20l-3 17a3 3 0 0 1-3 2.5h-8A3 3 0 0 1 9 26z' fill='%23d9480f'/%3E%3Cpath d='M8 13h16' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+      <path d="M8 12h24l-3.6 20.5A3.5 3.5 0 0 1 25 35.5H15a3.5 3.5 0 0 1-3.4-3z" fill="var(--molten)"/>
+      <path d="M10.5 18h19" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M17 6.5c0 2 2 2 2 4M23 5c0 2.4 2 2.4 2 4.6" stroke="var(--molten-soft)" stroke-width="2" fill="none" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <div class="brand-name">Alloy Chart</div>
+      <div class="brand-sub">Compositional control in melting &amp; casting</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span class="pill pill-live" id="serverStatus"><span class="dot"></span>Offline · running locally</span>
+    <button class="btn btn-ghost btn-sm" id="resetBtn" title="Clear all inputs">New calculation</button>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="stepper" id="stepper" aria-label="Steps">
+    <button class="step" data-step="1"><span class="step-n">1</span><span class="step-t">Base metal<small id="sum1">—</small></span></button>
+    <button class="step" data-step="2"><span class="step-n">2</span><span class="step-t">Target composition<small id="sum2">—</small></span></button>
+    <button class="step" data-step="3"><span class="step-n">3</span><span class="step-t">Master alloys<small id="sum3">—</small></span></button>
+    <button class="step" data-step="4"><span class="step-n">4</span><span class="step-t">Melt weight<small id="sum4">—</small></span></button>
+    <button class="step" data-step="5"><span class="step-n">5</span><span class="step-t">Charge sheet<small id="sum5">Results</small></span></button>
+    <div class="stepper-foot">
+      <div class="formula">
+        <div class="formula-t">Mass balance used</div>
+        <div class="mono">x<sub>b</sub> + Σx<sub>i</sub> = M</div>
+        <div class="mono">Σ x<sub>i</sub>·c<sub>ij</sub> + x<sub>b</sub>·c<sub>bj</sub> = t<sub>j</sub>·M</div>
+        <div class="formula-s">Solved exactly for every alloying element j, then re-checked from the rounded weights.</div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main">
+    <!-- STEP 1 -->
+    <section class="panel" data-panel="1">
+      <div class="panel-head">
+        <div class="eyebrow">Step 1 of 4</div>
+        <h1>Which base metal are you melting?</h1>
+        <p class="lead">The base metal is the balance of the alloy. Its purity matters: the impurities it carries end up in the casting.</p>
+      </div>
+      <div class="tiles" id="baseTiles"></div>
+      <div class="card">
+        <div class="card-row">
+          <div class="field">
+            <label for="purity">Purity of base metal</label>
+            <div class="input-unit"><input id="purity" type="number" step="0.001" min="0.001" max="100" inputmode="decimal"><span>%</span></div>
+          </div>
+          <div class="field grow">
+            <label>Common grades</label>
+            <div class="chips" id="purityChips"></div>
+          </div>
+        </div>
+        <details class="sub" id="impDetails">
+          <summary>Known impurities in the base metal <span class="muted">(optional — from the certificate, e.g. Fe 0.15, Si 0.08)</span></summary>
+          <p class="hint">If you list an impurity that is also in your target (e.g. Fe or Si), the program subtracts what the base metal already brings. Unlisted impurities are counted as “Other impurities”.</p>
+          <div id="impRows"></div>
+          <button class="btn btn-link" id="addImp">+ Add impurity</button>
+        </details>
+        <div class="base-summary" id="baseSummary"></div>
+      </div>
+      <div class="panel-actions"><span></span><button class="btn btn-primary" data-go="2">Next: target composition →</button></div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section class="panel" data-panel="2" hidden>
+      <div class="panel-head">
+        <div class="eyebrow">Step 2 of 4</div>
+        <h1>Final composition required</h1>
+        <p class="lead">Enter each alloying element in weight percent. The base metal makes up the balance.</p>
+      </div>
+      <div class="card">
+        <div class="card-row">
+          <div class="field grow">
+            <label for="formula">Type the alloy directly <span class="muted">(e.g. Al90Si5Mg5, Al-7Si-0.35Mg, Cu70Zn30)</span></label>
+            <div class="formula-row">
+              <input id="formula" type="text" autocomplete="off" spellcheck="false" placeholder="Al90Si5Mg5">
+              <button class="btn btn-accent btn-sm" id="formulaBtn" type="button">Apply</button>
+            </div>
+            <div class="hint" id="formulaMsg"></div>
+          </div>
+        </div>
+        <div class="card-row">
+          <div class="field grow">
+            <label for="preset">Start from a standard alloy <span class="muted">(nominal values — edit to your specification)</span></label>
+            <select id="preset"><option value="">— Choose a preset (optional) —</option></select>
+          </div>
+        </div>
+        <table class="grid-table" id="targetTable">
+          <thead><tr><th style="width:52%">Element</th><th>Target (wt%)</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <button class="btn btn-link" id="addTarget">+ Add element</button>
+        <div class="comp-bar-wrap">
+          <div class="comp-bar" id="targetBar"></div>
+          <div class="comp-legend" id="targetLegend"></div>
+        </div>
+      </div>
+      <div class="panel-actions"><button class="btn btn-ghost" data-go="1">← Back</button><button class="btn btn-primary" data-go="3">Next: master alloys →</button></div>
+    </section>
+
+    <!-- STEP 3 -->
+    <section class="panel" data-panel="3" hidden>
+      <div class="panel-head">
+        <div class="eyebrow">Step 3 of 4</div>
+        <h1>Master alloys to add during melting</h1>
+        <p class="lead">Pick the master alloys and pure metals you will charge, or let the program suggest them for your composition.</p>
+      </div>
+
+      <div class="coverage card" id="coverage"></div>
+
+      <div class="suggest-box" id="suggestBox">
+        <div>
+          <div class="suggest-title">Not sure which master alloys to use?</div>
+          <div class="muted">The program picks one addition per element using normal foundry practice and checks that the charge is feasible.</div>
+        </div>
+        <button class="btn btn-accent" id="suggestBtn">✦ Suggest master alloys</button>
+      </div>
+      <div id="suggestResult"></div>
+
+      <h2 class="section-t">Selected for this melt <span class="count" id="selCount">0</span></h2>
+      <div id="selectedList" class="sel-list"></div>
+
+      <details class="card library" id="libraryCard">
+        <summary><span class="lib-sum-t">Master alloy library</span> <span class="muted">— browse and add</span></summary>
+        <div class="lib-tools">
+          <input type="search" id="libSearch" placeholder="Search e.g. Sr, Al-50Cu, grain refiner…">
+          <div class="seg" id="libFilter">
+            <button data-f="relevant" class="on">Relevant</button>
+            <button data-f="master">Master alloys</button>
+            <button data-f="pure">Pure metals</button>
+            <button data-f="custom">My alloys</button>
+            <button data-f="all">All</button>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="newCustom">+ New custom master alloy</button>
+        </div>
+        <div class="lib-grid" id="libGrid"></div>
+      </details>
+
+      <div class="panel-actions"><button class="btn btn-ghost" data-go="2">← Back</button><button class="btn btn-primary" data-go="4">Next: melt weight →</button></div>
+    </section>
+
+    <!-- STEP 4 -->
+    <section class="panel" data-panel="4" hidden>
+      <div class="panel-head">
+        <div class="eyebrow">Step 4 of 4</div>
+        <h1>Weight of the melt</h1>
+        <p class="lead">Results are always given for a <strong>1 kg (1000 g) melt</strong>. If your casting is a different weight, enter it here and the charge is scaled for you.</p>
+      </div>
+      <div class="card">
+        <div class="card-row">
+          <div class="field">
+            <label for="weight">Casting / melt weight</label>
+            <div class="input-unit big"><input id="weight" type="number" min="0" step="any" inputmode="decimal">
+              <select id="weightUnit"><option value="g">g</option><option value="kg">kg</option></select></div>
+          </div>
+          <div class="field grow">
+            <label>Quick pick</label>
+            <div class="chips" id="weightChips"></div>
+          </div>
+        </div>
+        <div class="card-row">
+          <div class="field">
+            <label for="allowance">Extra allowance <span class="muted">(gating, risers, losses)</span></label>
+            <div class="input-unit"><input id="allowance" type="number" min="0" step="any" inputmode="decimal"><span>%</span></div>
+          </div>
+          <div class="field">
+            <label for="precision">Weigh to the nearest</label>
+            <select id="precision">
+              <option value="1">1 g</option><option value="0.1">0.1 g</option>
+              <option value="0.01">0.01 g</option><option value="0.001">0.001 g</option>
+            </select>
+          </div>
+          <div class="field grow">
+            <label>Charge weight to melt</label>
+            <div class="charge-readout" id="chargeReadout">—</div>
+          </div>
+        </div>
+        <details class="sub" id="recDetails">
+          <summary>Melt losses / element recovery <span class="muted">(optional, advanced)</span></summary>
+          <p class="hint">Leave at 100 % for an ideal calculation. If part of an element is lost during melting (e.g. Mg oxidation, Zn evaporation in brass), enter the recovery from your own experience — e.g. if 5 % of the Mg added is lost, enter 95. The program then adds extra so the casting still reaches the target.</p>
+          <div class="rec-grid" id="recGrid"></div>
+        </details>
+      </div>
+      <div class="panel-actions"><button class="btn btn-ghost" data-go="3">← Back</button><button class="btn btn-primary btn-lg" id="calcBtn">Calculate charge ⟶</button></div>
+    </section>
+
+    <!-- STEP 5 -->
+    <section class="panel" data-panel="5" hidden>
+      <div id="results"></div>
+    </section>
+  </main>
+</div>
+
+<!-- custom master alloy modal -->
+<dialog id="customDlg">
+  <form method="dialog" class="dlg" id="customForm">
+    <h3 id="customTitle">New custom master alloy</h3>
+    <p class="hint">Enter the analysis from the supplier’s certificate. Everything not listed is the balance element.</p>
+    <div class="card-row">
+      <div class="field"><label for="cBalance">Balance element</label><select id="cBalance"></select></div>
+      <div class="field grow"><label for="cName">Name</label><input id="cName" placeholder="e.g. Al-10Sr (lot 2431)"></div>
+    </div>
+    <table class="grid-table" id="cTable"><thead><tr><th style="width:55%">Element</th><th>wt%</th><th></th></tr></thead><tbody></tbody></table>
+    <button type="button" class="btn btn-link" id="cAdd">+ Add element</button>
+    <div class="dlg-bal" id="cBalText"></div>
+    <label class="check"><input type="checkbox" id="cSave" checked> Save to “My alloys” for future melts</label>
+    <div class="dlg-err" id="cErr"></div>
+    <div class="dlg-actions">
+      <button type="button" class="btn btn-ghost" id="cCancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="cOk">Add to melt</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>

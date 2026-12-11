@@ -1,0 +1,24 @@
+[
+  {
+    "id": "custom-pb-10fe",
+    "name": "Pb-10Fe",
+    "balance": "Pb",
+    "composition": {
+      "Fe": 10.0
+    },
+    "note": "Custom master alloy",
+    "group": "custom"
+  },
+  {
+    "id": "custom-pb-10s-20c",
+    "name": "Pb-10S-20C-5Fe",
+    "balance": "Pb",
+    "composition": {
+      "S": 10.0,
+      "C": 20.0,
+      "Fe": 5.0
+    },
+    "note": "Custom master alloy",
+    "group": "custom"
+  }
+]
