@@ -28,7 +28,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(ROOT, "static")
 DATA = os.path.join(ROOT, "data")
 CUSTOM_FILE = os.path.join(DATA, "custom_master_alloys.json")
-HOST = "127.0.0.1"
+HOST = "0.0.0.0"
 PORT = 8765
 
 MIME = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -170,7 +170,7 @@ def _free_port(start):
 
 
 def main():
-    port = _free_port(PORT)
+    port = PORT
     httpd = ThreadingHTTPServer((HOST, port), Handler)
     url = f"http://{HOST}:{port}/"
     print("=" * 60)
